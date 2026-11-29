@@ -20,7 +20,7 @@ export class UserData {
   }
 
   async load() {
-    try { this.list = await items.all(); } catch (e) { console.warn(e); this.list = []; }
+    try { this.list = (await items.all()).filter((x) => ['wpt', 'trk', 'shape'].includes(x.kind)); } catch (e) { console.warn(e); this.list = []; }
     this.render();
   }
 

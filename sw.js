@@ -1,5 +1,5 @@
 // Marion Map service worker: app shell offline, map tiles cached as you browse
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const SHELL = `mm-shell-${VERSION}`;
 const DATA = 'mm-data';
 const DL = 'mm-tiles-dl';
@@ -11,7 +11,7 @@ const SHELL_FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css',
   'js/app.js', 'js/config.js', 'js/util.js', 'js/store.js', 'js/ui.js', 'js/parcels.js',
-  'js/location.js', 'js/measure.js', 'js/userdata.js', 'js/track.js', 'js/offline.js',
+  'js/location.js', 'js/measure.js', 'js/userdata.js', 'js/track.js', 'js/offline.js', 'js/forsale.js',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/pmtiles.js', 'vendor/togeojson.umd.js',
   'fonts/NotoSansMedium/0-255.pbf', 'fonts/NotoSansMedium/256-511.pbf', 'fonts/NotoSansMedium/8192-8447.pbf',
   'fonts/NotoSansRegular/0-255.pbf', 'fonts/NotoSansRegular/256-511.pbf', 'fonts/NotoSansRegular/8192-8447.pbf',

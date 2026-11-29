@@ -1,6 +1,6 @@
 // Map sources, layers and app constants
 export const APP_NAME = 'Marion Map';
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.0.2';
 
 export const COUNTY = {
   name: 'Marion County, MS',
@@ -93,6 +93,7 @@ export const OVERLAYS = [
   { id: 'contours', name: 'Contours', desc: 'USGS 1:24k, zoom in', on: false, layers: ['ov-contours'] },
   { id: 'plss', name: 'Section lines', desc: 'Public Land Survey sections', on: false, layers: ['ov-plss'] },
   { id: 'flood', name: 'Flood zones', desc: 'FEMA flood hazard areas', on: false, layers: ['ov-flood'], opacity: 0.55 },
+  { id: 'forsale', name: 'Parcels for sale', desc: 'State tax-forfeited list, plus ones you mark', on: false, layers: ['sale-fill', 'sale-line', 'sale-labels'] },
   { id: 'mine', name: 'My waypoints & tracks', desc: 'Saved on this phone', on: true, layers: ['ud-fill', 'ud-line-casing', 'ud-line'] },
 ];
 
@@ -106,7 +107,7 @@ export function buildStyle() {
   return {
     version: 8,
     glyphs,
-    sources: { ...SOURCES, userdata: empty, measure: empty, track: empty, accuracy: empty },
+    sources: { ...SOURCES, userdata: empty, measure: empty, track: empty, accuracy: empty, salepts: empty },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#1d2620' } },
       raster('bm-esri', 'esri'),
@@ -157,8 +158,13 @@ export function parcelLayers() {
       paint: { 'line-color': ['case', gov, '#7dffa8', '#ffd84d'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.4, 13, 0.9, 15, 1.5, 18, 2.5], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 12, 0.95] } },
     { id: 'parcel-sel-fill', type: 'fill', source: 'parcels', 'source-layer': 'parcels', filter: ['==', ['get', 'i'], -1], paint: { 'fill-color': '#00e5ff', 'fill-opacity': 0.16 } },
     { id: 'parcel-sel', type: 'line', source: 'parcels', 'source-layer': 'parcels', filter: ['==', ['get', 'i'], -1], paint: { 'line-color': '#00e5ff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 4.5] } },
+    { id: 'sale-fill', type: 'fill', source: 'parcels', 'source-layer': 'parcels', filter: ['==', ['get', 'i'], -1], layout: { visibility: 'none' }, paint: { 'fill-color': '#ff2d55', 'fill-opacity': 0.28 } },
+    { id: 'sale-line', type: 'line', source: 'parcels', 'source-layer': 'parcels', filter: ['==', ['get', 'i'], -1], layout: { visibility: 'none' }, paint: { 'line-color': '#ff2d55', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 16, 4] } },
     { id: 'parcel-labels-big', type: 'symbol', source: 'parcels', 'source-layer': 'labels', minzoom: 13.2, maxzoom: 15.2, filter: ['>=', ['get', 'a'], 15], layout: labelLayout(13.2), paint: labelPaint },
     { id: 'parcel-labels', type: 'symbol', source: 'parcels', 'source-layer': 'labels', minzoom: 15.2, layout: labelLayout(15.2), paint: labelPaint },
+    { id: 'sale-labels', type: 'symbol', source: 'salepts', minzoom: 11,
+      layout: { visibility: 'none', 'text-field': ['get', 't'], 'text-font': ['NotoSansMedium'], 'text-size': 11.5, 'text-offset': [0, -1.6], 'text-allow-overlap': true, 'text-line-height': 1.1 },
+      paint: { 'text-color': '#ffffff', 'text-halo-color': '#c2002f', 'text-halo-width': 2.2 } },
   ];
 }
 

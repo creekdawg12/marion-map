@@ -27,6 +27,16 @@ python3 tools/pack_pmtiles.py build data/parcels.pmtiles                  # pack
 
 The app checks `data/meta.json` on each launch with a signal and downloads new parcel files only when the version changes.
 
+## For-sale list
+
+`data/forsale.json` holds the State's tax-forfeited land for sale in Marion County (the Secretary of State's Tax-Forfeited Inventory). Parcels sell and new ones are added, so refresh it now and then: download the inventory CSV from the Secretary of State's Tax-Forfeited Inventory page and run
+
+```
+python3 tools/forsale.py inventory.csv data/forsale.json Marion
+```
+
+Parcels you mark for sale in the app are stored on your phone, not in this file.
+
 ## Icons
 
 `python3 tools/make_icons.py icons` redraws the app icons.

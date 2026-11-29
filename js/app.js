@@ -3,13 +3,14 @@ import { APP_NAME, APP_VERSION, COUNTY, BASEMAPS, OVERLAYS, LINKS, buildStyle, p
 import { $, $$, h, esc, distance, bearing, cardinal, fmtDist, fmtAcres, fmtMoney, fmtCoord, parseCoords, copyText,
   directionsUrl, isIOS, isStandalone, throttle, debounce } from './util.js';
 import { settings } from './store.js';
-import { sheet, panel, toast } from './ui.js';
+import { sheet, panel, toast, promptBox } from './ui.js';
 import * as P from './parcels.js';
 import { Locator } from './location.js';
 import { Measure } from './measure.js';
 import { UserData } from './userdata.js';
 import { Recorder } from './track.js';
 import { registerSW, openOffline } from './offline.js';
+import { ForSale } from './forsale.js';
 
 registerSW();
 
@@ -75,6 +76,7 @@ const measure = new Measure(map, $('#measure-bar'), {
   },
 });
 const recorder = new Recorder(map, locator, ud, $('#rec-bar'));
+const forSale = new ForSale(map);
 
 locator.onPosition(throttle(() => {
   const chip = $('#gps-chip');
@@ -102,6 +104,7 @@ async function startParcels() {
     state.parcelInfo = `${(bytes / 1e6).toFixed(1)} MB, ${meta.parcels.toLocaleString()} parcels`;
     applyLayers();
     status(null);
+    forSale.load().catch((e) => console.warn('for-sale list', e));
   } catch (e) {
     console.error(e);
     status(null);
@@ -166,7 +169,7 @@ function selectParcels(indices) {
   map.setFilter('parcel-sel-fill', f);
 }
 
-const kv = (label, value, cls = '') => (value ? `<div class="kv-row ${cls}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>` : '');
+const kv = (label, value, cls = '') => (value && /[A-Za-z0-9]/.test(String(value)) ? `<div class="kv-row ${cls}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>` : '');
 
 function relLine(lngLat) {
   if (!locator.pos) return '';
@@ -229,24 +232,53 @@ function openParcel(i, lngLat, { fit = false } = {}) {
       ${kv('Subdivision', p.sub)}
       ${kv('Legal', p.legal, 'legal')}
       ${p.taxAcres && Math.abs(p.taxAcres - p.acres) > 0.05 ? kv('Tax roll acres', fmtAcres(p.taxAcres)) : ''}
-      ${kv(`Assessed value${p.year ? ` (${p.year})` : ''}`, values)}
+      ${kv(`Appraised value${p.year ? ` (${p.year})` : ''}`, values)}
     </dl>
+    ${saleCard(i)}
     ${pointActions(at)}
     <div class="btn-row">
       <button class="btn btn-primary js-wp">Add waypoint</button>
       <button class="btn js-owner">Owner's other land</button>
+      ${forSale.info(i).mine || forSale.info(i).state ? '' : '<button class="btn js-mark">Mark for sale</button>'}
       <a class="btn js-records" href="${LINKS.landRoll}" target="_blank" rel="noopener">County records</a>
       <a class="btn" href="${directionsUrl(p.lat, p.lon)}" target="_blank" rel="noopener">Directions</a>
     </div>
-    <p class="fine">Lines come from county tax maps and are not a survey. Data: ${esc(meta.source || 'MDEQ / MARIS')}, which runs about a year behind the county's own records.</p>
+    <p class="fine">Appraised value is the county assessor's "true value" from the tax roll. Taxes are figured on 10% of it for a homestead, 15% for other property, times the local millage. Lines come from county tax maps and are not a survey. Data: ${esc(meta.source || 'MDEQ / MARIS')}, which runs about a year behind the county's own records.</p>
   </div>`);
   wirePoint(el, at);
   $('.js-copy-par', el)?.addEventListener('click', async () => { if (await copyText(p.parno)) toast('Parcel number copied'); });
   $('.js-records', el).addEventListener('click', () => { if (p.parno) copyText(p.parno).then((ok) => ok && toast('Parcel number copied. Paste it into the county search.', 3500)); });
   $('.js-owner', el).addEventListener('click', () => openOwner(p.owner, i));
+  $('.js-mark', el)?.addEventListener('click', async () => {
+    const note = await promptBox('Mark this parcel for sale. Asking price or a note (optional):', '', 'Mark');
+    if (note === null) return;
+    await forSale.mark(i, note.trim());
+    if (!state.ov.forsale) { state.ov.forsale = true; settings.set('ov.forsale', true); applyLayers(); }
+    toast('Marked for sale');
+    openParcel(i, at);
+  });
+  $('.js-unmark', el)?.addEventListener('click', async () => {
+    await forSale.unmark(i);
+    toast('For-sale mark removed');
+    openParcel(i, at);
+  });
   sheet.open(el, { onClose: () => selectParcels([]), compact: true });
   selectParcels([i]);
   if (fit) fitUnderSheet([[p.minx, p.miny], [p.maxx, p.maxy]]);
+}
+
+function saleCard(i) {
+  const { state: st, mine } = forSale.info(i);
+  if (st) {
+    return `<div class="sale-card"><b>For sale by the State of Mississippi</b> (tax-forfeited land). Market value $${st.marketValue.toLocaleString()}.
+      Listed under ${esc(st.listedOwner.replace(/\.+$/, ''))}. Buyers apply through the Secretary of State.${forSale.updated ? ` List checked ${esc(forSale.updated)}.` : ''}
+      <div class="btn-row"><a class="btn btn-small" href="${esc(forSale.sourceUrl || 'https://www.sos.ms.gov/public-lands/tax-forfeited-lands/tax-forfeited-inventory')}" target="_blank" rel="noopener">State inventory</a></div></div>`;
+  }
+  if (mine) {
+    return `<div class="sale-card"><b>You marked this for sale</b>${mine.note ? `: ${esc(mine.note)}` : ''}
+      <div class="btn-row"><button class="btn btn-small js-unmark">Remove mark</button></div></div>`;
+  }
+  return '';
 }
 
 function openOwner(owner, from) {
@@ -391,7 +423,7 @@ function openLayers() {
         <input type="checkbox" class="switch" data-ov="${o.id}"${state.ov[o.id] ? ' checked' : ''}></label>
       ${o.opacity != null ? `<div class="ov-op" data-op-row="${o.id}"${state.ov[o.id] ? '' : ' hidden'}><span>Opacity</span><input type="range" class="no-drag" data-op="${o.id}" min="0.15" max="1" step="0.05" value="${state.op[o.id] ?? o.opacity}"></div>` : ''}`).join('')}
     </div>
-    <div class="legend"><span><i class="sw sw-yellow"></i>Property line</span><span><i class="sw sw-green"></i>Government-owned</span><span><i class="sw sw-cyan"></i>Selected</span></div>
+    <div class="legend"><span><i class="sw sw-yellow"></i>Property line</span><span><i class="sw sw-green"></i>Government-owned</span><span><i class="sw sw-cyan"></i>Selected</span><span><i class="sw sw-red"></i>For sale</span></div>
     <button class="btn btn-block js-offline">⤓ Offline maps</button>
     <p class="fine">State layers (6-inch imagery, LiDAR, contours, sections) come from MARIS servers and need a signal unless you save the area. They can be slow to draw.</p>
   </div>`);

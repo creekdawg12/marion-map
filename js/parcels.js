@@ -158,3 +158,22 @@ export function boundsOf(indices) {
 export function sumAcres(indices) {
   return indices.reduce((s, i) => s + (rows[i][C.acres] || 0), 0);
 }
+
+// Parcel numbers come written many ways ("167-32-000-04-089", "1673200004089.00"); compare digits only
+export function parnoKey(parno) {
+  const [main, dec = ''] = String(parno || '').trim().split('.');
+  return `${main.replace(/\D/g, '')}.${(dec.replace(/\D/g, '') || '00').padEnd(2, '0').slice(0, 2)}`;
+}
+let byKey = null;
+export function findByParno(parno) {
+  if (!rows) return [];
+  if (!byKey) {
+    byKey = new Map();
+    rows.forEach((r, i) => {
+      const k = parnoKey(r[C.parno]);
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(i);
+    });
+  }
+  return byKey.get(parnoKey(parno)) || [];
+}
