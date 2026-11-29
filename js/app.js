@@ -66,7 +66,7 @@ function applyLayers() {
 }
 
 // ---------- Modules ----------
-const locator = new Locator(map, $('#btn-locate'));
+const locator = new Locator(map, $('#btn-locate'), { onDenied: () => openLocationHelp(true), home: COUNTY.center });
 const ud = new UserData(map, { getPos: () => locator.pos });
 const measure = new Measure(map, $('#measure-bar'), {
   onSave: async (geom, stats) => {
@@ -124,9 +124,39 @@ map.on('load', async () => {
   await ud.load();
   applyLayers();
   startParcels();
+  autoLocate();
   recorder.recover();
   if (!settings.get('welcomed', false)) setTimeout(openWelcome, 600);
 });
+
+// Turn location on at launch if it was working last time (or the browser says it's allowed)
+async function autoLocate() {
+  if (!settings.get('autoLocate', true) || !('geolocation' in navigator)) return;
+  let perm = 'unknown';
+  try { perm = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { /* not supported */ }
+  if (perm === 'denied') return;
+  if (perm === 'granted' || settings.get('locUsed', false)) locator.startAuto();
+}
+
+function openLocationHelp(denied = false) {
+  const ios = isIOS();
+  const el = h(`<div>
+    <div class="sheet-head"><h3>${denied ? 'Location is blocked' : 'Using your location'}</h3><button class="icon-btn js-close" aria-label="Close">✕</button></div>
+    <p class="hint">The blue dot uses your phone's GPS. It works with no cell signal, so it keeps working in the woods.</p>
+    ${ios ? `<ol class="steps">
+      <li><b>Settings → Privacy &amp; Security → Location Services</b>: turn it on.</li>
+      <li>On that same screen, tap <b>Safari Websites</b>, choose <b>While Using the App</b>, and turn on <b>Precise Location</b>.</li>
+      <li><b>Settings → Apps → Safari → Location</b> (older iPhones: Settings → Safari → Location): choose <b>Allow</b> so it stops asking.</li>
+      <li>Come back here and tap the arrow button.</li>
+    </ol>` : `<ol class="steps">
+      <li>Turn on location for your phone.</li>
+      <li>Allow location for this site in your browser's site settings.</li>
+      <li>Come back here and tap the arrow button.</li>
+    </ol>`}
+    <p class="fine">Location only runs while the app is open on screen. The app never sends your position anywhere.</p>
+  </div>`);
+  sheet.open(el);
+}
 
 // ---------- Selection ----------
 function selectParcels(indices) {
@@ -484,6 +514,9 @@ function openMenu() {
       <button class="menu-row js-measure"><span>📏</span><b>Measure distance or area</b><small>Tap points on the map</small></button>
       <button class="menu-row js-offline"><span>⤓</span><b>Offline maps</b><small>Save areas for no-signal use</small></button>
       <button class="menu-row js-home"><span>⌂</span><b>Zoom to Marion County</b><small>Whole-county view</small></button>
+      <label class="menu-row static"><span>◎</span><b>Show my location at start</b>
+        <input type="checkbox" class="switch js-autoloc"${settings.get('autoLocate', true) ? ' checked' : ''}></label>
+      <button class="menu-row js-lochelp"><span>⚙︎</span><b>Location not working?</b><small>iPhone settings to check</small></button>
       <div class="menu-row static"><span>⌖</span><b>Coordinates</b>
         <div class="seg seg-sm no-drag">${[['dd', '31.25°'], ['ddm', 'DDM'], ['dms', 'DMS']].map(([k, l]) => `<button data-fmt="${k}" class="${k === fmt ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <button class="menu-row js-help"><span>?</span><b>How to use</b><small>Quick tips</small></button>
@@ -504,6 +537,8 @@ function openMenu() {
     settings.set('coordFmt', b.dataset.fmt);
     $$('[data-fmt]', el).forEach((x) => x.classList.toggle('on', x === b));
   }));
+  $('.js-autoloc', el).addEventListener('change', (e) => settings.set('autoLocate', e.target.checked));
+  $('.js-lochelp', el).addEventListener('click', () => openLocationHelp(false));
   $('.js-help', el).addEventListener('click', openWelcome);
   $('.js-about', el).addEventListener('click', openAbout);
   sheet.open(el, { tall: true });

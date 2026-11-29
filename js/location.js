@@ -1,13 +1,17 @@
 // GPS blue dot, accuracy circle, compass heading and follow modes
-import { circle, isIOS } from './util.js';
+import { circle, distance } from './util.js';
 import { toast } from './ui.js';
+import { settings } from './store.js';
 
 // Button cycles: off -> follow -> heading (map turns with you) -> follow ...
 // Dragging the map drops to 'on': the dot stays, the map stops following.
 export class Locator {
-  constructor(map, button) {
+  constructor(map, button, { onDenied = null, home = null } = {}) {
     this.map = map;
     this.btn = button;
+    this.onDenied = onDenied;
+    this.home = home;         // [lon, lat]; auto-start only recenters when you are near here
+    this.auto = false;
     this.state = 'off';
     this.pos = null;          // [lon, lat]
     this.acc = null;          // meters
@@ -53,17 +57,25 @@ export class Locator {
     document.body.dataset.locate = s;
   }
 
-  start() {
-    if (!('geolocation' in navigator)) { toast('Location is not available on this device'); this.setState('off'); return; }
-    this.enableCompass(); // must run inside the tap on iOS
+  // Called at launch when location was on last time: show the dot, recenter only if you're nearby
+  startAuto() {
+    this.auto = true;
+    this.setState('follow');
+    this.start(true);
+  }
+
+  start(quiet = false) {
+    if (!('geolocation' in navigator)) { if (!quiet) toast('Location is not available on this device'); this.setState('off'); return; }
+    if (!quiet) this.enableCompass(); // must run inside the tap on iOS
     if (this.watchId != null) return;
     this.watchId = navigator.geolocation.watchPosition(
       (p) => this.update(p),
       (err) => {
         if (err.code === 1) {
-          toast(isIOS() ? 'Location is blocked. Allow it in Settings → Privacy → Location Services.' : 'Location permission denied', 4500);
+          settings.set('locUsed', false);
           this.stop();
-        } else if (!this.pos) toast('Waiting for GPS…');
+          if (!quiet || !this.auto) { if (this.onDenied) this.onDenied(); else toast('Location permission denied', 4500); }
+        } else if (!this.pos && !quiet) toast('Waiting for GPS…');
       },
       { enableHighAccuracy: true, maximumAge: 1500, timeout: 30000 },
     );
@@ -87,8 +99,12 @@ export class Locator {
     this.marker.setLngLat(this.pos);
     if (first) this.marker.addTo(this.map);
     this.map.getSource('accuracy')?.setData(circle(this.pos, Math.max(3, Math.min(this.acc, 3000))));
-    if (first && this.following()) this.fly();
-    else this.kick();
+    if (first) settings.set('locUsed', true);
+    if (first && this.following()) {
+      const far = this.auto && this.home && distance(this.pos, this.home) > 60000;
+      if (far) this.setState('on'); else this.fly();
+      this.auto = false;
+    } else this.kick();
     for (const fn of this.listeners) fn(this.pos, p);
   }
 

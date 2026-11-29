@@ -290,6 +290,9 @@ body.wp-labels .wp-label { display: block; }
 .menu-row b { font-size: 15.5px; font-weight: 600; }
 .menu-row small { color: var(--muted); font-size: 12.5px; }
 .menu-row.static .seg { grid-column: 2; margin-top: 8px; }
+label.menu-row { grid-template-columns: 34px 1fr auto; }
+label.menu-row > span { grid-row: auto; }
+.steps { padding-left: 20px; margin: 8px 0; display: grid; gap: 8px; font-size: 15px; line-height: 1.45; }
 .welcome .lead { font-size: 16px; line-height: 1.45; margin: 2px 0 10px; }
 .tips-list { padding-left: 18px; line-height: 1.5; font-size: 15px; margin: 0; display: grid; gap: 6px; }
 .about p, .src { font-size: 14.5px; line-height: 1.5; }
