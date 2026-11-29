@@ -1,0 +1,19 @@
+{
+ "version": "232866d3-20618",
+ "county": "Marion County, MS",
+ "source": "MDEM Cadastral Framework (MDEQ / MARIS), 2024 county release",
+ "source_file": "MDEQ_MARION_PARCELS_24.zip",
+ "parcels": 20618,
+ "gov_parcels": 357,
+ "bounds": [
+  -90.04055,
+  30.99961,
+  -89.65369,
+  31.43409
+ ],
+ "center": [
+  -89.84712,
+  31.21685
+ ],
+ "built": "2026-11-29T21:00Z"
+}

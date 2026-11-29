@@ -1,0 +1,10 @@
+{
+  "name": "marion-map-tools",
+  "private": true,
+  "type": "module",
+  "description": "Data build tools for Marion Map (not served by the app)",
+  "dependencies": {
+    "geojson-vt": "^5.0.4",
+    "vt-pbf": "^3.1.3"
+  }
+}
