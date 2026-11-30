@@ -250,11 +250,11 @@ export class UserData {
     const kinds = [['wpt', 'Waypoints'], ['trk', 'Tracks'], ['shape', 'Shapes']];
     const el = h(`<div class="panel-inner">
       <div class="panel-head"><button class="icon-btn js-close" aria-label="Back">‹</button><h2>My data</h2>
-        <label class="btn btn-small">Import<input type="file" class="js-import" accept=".gpx,.kml,.geojson,.json,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json,application/json" hidden></label>
+        <label class="btn btn-small">Import<input type="file" class="js-import" accept=".gpx,.kml,.geojson,.json,.csv,text/csv,application/gpx+xml,application/vnd.google-earth.kml+xml,application/geo+json,application/json" hidden></label>
         <button class="btn btn-small js-export">Export</button></div>
       <div class="seg">${kinds.map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n} <small>${this.byKind(k).length}</small></button>`).join('')}</div>
       <div class="list js-list"></div>
-      <p class="hint">Saved on this phone. Export now and then to keep a backup (GPX works in onX, Gaia and Google Earth).</p>
+      <p class="hint">Saved on this phone. Export now and then to keep a backup (GPX works in onX, Gaia and Google Earth). Import also takes a Redfin listings download (.csv).</p>
     </div>`);
     const fill = (k) => {
       const arr = this.byKind(k);
@@ -329,6 +329,7 @@ export class UserData {
     try {
       const text = await file.text();
       const name = file.name.toLowerCase();
+      if ((name.endsWith('.csv') || /^\uFEFF?"?[A-Z ]+"?,/.test(text.slice(0, 40))) && this.importCSV) return this.importCSV(text);
       let gj;
       if (name.endsWith('.gpx') || text.includes('<gpx')) gj = toGeoJSON.gpx(new DOMParser().parseFromString(text, 'text/xml'));
       else if (name.endsWith('.kml') || text.includes('<kml')) gj = toGeoJSON.kml(new DOMParser().parseFromString(text, 'text/xml'));

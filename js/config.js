@@ -1,6 +1,6 @@
 // Map sources, layers and app constants
 export const APP_NAME = 'Marion Map';
-export const APP_VERSION = '1.0.2';
+export const APP_VERSION = '1.0.3';
 
 export const COUNTY = {
   name: 'Marion County, MS',
@@ -94,6 +94,7 @@ export const OVERLAYS = [
   { id: 'plss', name: 'Section lines', desc: 'Public Land Survey sections', on: false, layers: ['ov-plss'] },
   { id: 'flood', name: 'Flood zones', desc: 'FEMA flood hazard areas', on: false, layers: ['ov-flood'], opacity: 0.55 },
   { id: 'forsale', name: 'Parcels for sale', desc: 'State tax-forfeited list, plus ones you mark', on: false, layers: ['sale-fill', 'sale-line', 'sale-labels'] },
+  { id: 'listings', name: 'Market listings', desc: 'Imported from Redfin, kept on this phone', on: true, layers: ['listing-dot', 'listing-label'] },
   { id: 'mine', name: 'My waypoints & tracks', desc: 'Saved on this phone', on: true, layers: ['ud-fill', 'ud-line-casing', 'ud-line'] },
 ];
 
@@ -107,7 +108,7 @@ export function buildStyle() {
   return {
     version: 8,
     glyphs,
-    sources: { ...SOURCES, userdata: empty, measure: empty, track: empty, accuracy: empty, salepts: empty },
+    sources: { ...SOURCES, userdata: empty, measure: empty, track: empty, accuracy: empty, salepts: empty, listings: empty },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': '#1d2620' } },
       raster('bm-esri', 'esri'),
@@ -129,6 +130,12 @@ export function buildStyle() {
       { id: 'measure-casing', type: 'line', source: 'measure', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': 'rgba(0,0,0,0.6)', 'line-width': 6 } },
       { id: 'measure-line', type: 'line', source: 'measure', filter: ['!=', ['geometry-type'], 'Point'], paint: { 'line-color': '#00e5ff', 'line-width': 3, 'line-dasharray': [2, 1] } },
       { id: 'measure-pts', type: 'circle', source: 'measure', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#fff', 'circle-stroke-color': '#00b8d4', 'circle-stroke-width': 3 } },
+      { id: 'listing-dot', type: 'circle', source: 'listings', layout: { visibility: 'none' },
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 4, 14, 7], 'circle-color': ['case', ['==', ['get', 'land'], 1], '#ff9f0a', '#bf5af2'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } },
+      { id: 'listing-label', type: 'symbol', source: 'listings', minzoom: 10.5, layout: { visibility: 'none',
+          'text-field': ['case', ['!=', ['get', 'a'], ''], ['concat', ['get', 'p'], '\n', ['get', 'a']], ['get', 'p']],
+          'text-font': ['NotoSansMedium'], 'text-size': 11.5, 'text-offset': [0, -1.25], 'text-anchor': 'bottom', 'text-line-height': 1.1, 'text-padding': 2 },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': ['case', ['==', ['get', 'land'], 1], '#a35d00', '#6b2b8f'], 'text-halo-width': 2 } },
       { id: 'accuracy', type: 'fill', source: 'accuracy', paint: { 'fill-color': '#2f8cff', 'fill-opacity': 0.14, 'fill-outline-color': '#2f8cff' } },
     ],
   };

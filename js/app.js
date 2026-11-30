@@ -11,6 +11,7 @@ import { UserData } from './userdata.js';
 import { Recorder } from './track.js';
 import { registerSW, openOffline } from './offline.js';
 import { ForSale } from './forsale.js';
+import { Listings } from './listings.js';
 
 registerSW();
 
@@ -77,6 +78,34 @@ const measure = new Measure(map, $('#measure-bar'), {
 });
 const recorder = new Recorder(map, locator, ud, $('#rec-bar'));
 const forSale = new ForSale(map);
+const listings = new Listings(map, { onParcelAt: (ll) => parcelAt(ll) });
+ud.importCSV = async (text) => {
+  const n = await listings.importText(text);
+  if (n) showListings();
+  return n;
+};
+
+function showListings() {
+  if (!state.ov.listings) { state.ov.listings = true; settings.set('ov.listings', true); applyLayers(); }
+  const r = listings.rows;
+  if (!r.length) return;
+  const b = r.reduce((a, x) => [Math.min(a[0], x.lon), Math.min(a[1], x.lat), Math.max(a[2], x.lon), Math.max(a[3], x.lat)], [180, 90, -180, -90]);
+  map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 50, maxZoom: 14 });
+}
+
+// Open the parcel under a point (flies there first so the parcel tiles are drawn)
+function parcelAt(ll) {
+  if (!state.parcelsReady) return;
+  const go = (tries) => {
+    const pt = map.project(ll);
+    const f = map.queryRenderedFeatures([pt.x, pt.y], { layers: ['parcels-fill'] });
+    if (f.length) openParcel(f[0].properties.i, ll);
+    else if (tries > 0) setTimeout(() => go(tries - 1), 400); // parcel tiles may still be drawing
+    else toast('No parcel found at that point');
+  };
+  map.flyTo({ center: ll, zoom: Math.max(map.getZoom(), 16), duration: 700 });
+  map.once('moveend', () => setTimeout(() => go(5), 200));
+}
 
 locator.onPosition(throttle(() => {
   const chip = $('#gps-chip');
@@ -123,6 +152,7 @@ function collapseAttribution() {
 map.on('load', async () => {
   collapseAttribution();
   setTimeout(collapseAttribution, 1500);
+  listings.render();
   applyLayers();
   await ud.load();
   applyLayers();
@@ -314,6 +344,15 @@ map.on('click', (e) => {
   if (document.body.classList.contains('placing')) return;
   const pad = 10;
   const box = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+  if (state.ov.listings && listings.count()) {
+    const hit = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ['listing-dot'] });
+    if (hit.length) {
+      listings.open(hit[0].properties.k);
+      const pf = state.parcelsReady ? map.queryRenderedFeatures([e.point.x, e.point.y], { layers: ['parcels-fill'] }) : [];
+      if (pf.length) selectParcels([pf[0].properties.i]);
+      return;
+    }
+  }
   if (state.ov.mine) {
     const mine = map.queryRenderedFeatures(box, { layers: ['ud-line', 'ud-fill'] });
     if (mine.length) { ud.openFeature(mine[0].properties.id); return; }
@@ -423,7 +462,14 @@ function openLayers() {
         <input type="checkbox" class="switch" data-ov="${o.id}"${state.ov[o.id] ? ' checked' : ''}></label>
       ${o.opacity != null ? `<div class="ov-op" data-op-row="${o.id}"${state.ov[o.id] ? '' : ' hidden'}><span>Opacity</span><input type="range" class="no-drag" data-op="${o.id}" min="0.15" max="1" step="0.05" value="${state.op[o.id] ?? o.opacity}"></div>` : ''}`).join('')}
     </div>
-    <div class="legend"><span><i class="sw sw-yellow"></i>Property line</span><span><i class="sw sw-green"></i>Government-owned</span><span><i class="sw sw-cyan"></i>Selected</span><span><i class="sw sw-red"></i>For sale</span></div>
+    <h4>Market listings</h4>
+    <div class="card js-lsum">${esc(listings.summary())}</div>
+    <div class="btn-row">
+      <label class="btn btn-small">Load Redfin file<input type="file" class="js-limport" accept=".csv,text/csv,text/comma-separated-values" hidden></label>
+      ${listings.count() ? '<button class="btn btn-small js-lshow">Show all</button><button class="btn btn-small btn-danger js-lclear">Remove</button>' : ''}
+    </div>
+    <p class="fine">On Redfin, search Marion County, sign in, and tap Download at the bottom of the list. Listings stay on this phone.</p>
+    <div class="legend"><span><i class="sw sw-yellow"></i>Property line</span><span><i class="sw sw-green"></i>Government-owned</span><span><i class="sw sw-cyan"></i>Selected</span><span><i class="sw sw-red"></i>For sale</span><span><i class="dot dot-orange"></i>Land listing</span><span><i class="dot dot-purple"></i>Home listing</span></div>
     <button class="btn btn-block js-offline">⤓ Offline maps</button>
     <p class="fine">State layers (6-inch imagery, LiDAR, contours, sections) come from MARIS servers and need a signal unless you save the area. They can be slow to draw.</p>
   </div>`);
@@ -447,6 +493,14 @@ function openLayers() {
     applyLayers();
   }));
   $('.js-offline', el).addEventListener('click', () => openOffline(map, state.parcelInfo, BASEMAPS[state.basemap].name));
+  $('.js-limport', el).addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const n = await listings.importFile(f);
+    if (n) { sheet.close(); showListings(); }
+  });
+  $('.js-lshow', el)?.addEventListener('click', () => { sheet.close(); showListings(); });
+  $('.js-lclear', el)?.addEventListener('click', async () => { if (await listings.clear()) openLayers(); });
   sheet.open(el, { tall: true });
 }
 

@@ -282,6 +282,9 @@ body.wp-labels .wp-label { display: block; }
 .sw-green { border: 2px solid #7dffa8; background: rgba(46,204,113,.35); }
 .sw-cyan { border: 2px solid var(--cyan); background: rgba(0,229,255,.16); }
 .sw-red { border: 2px solid #ff2d55; background: rgba(255,45,85,.28); }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; }
+.dot-orange { background: #ff9f0a; }
+.dot-purple { background: #bf5af2; }
 .sale-card { margin: 10px 0 0; padding: 11px 12px; border-radius: 12px; background: rgba(255,45,85,.13); border: 1px solid rgba(255,45,85,.35); font-size: 14.5px; line-height: 1.45; }
 .sale-card b { color: #ff8fa6; }
 .sale-card .btn-row { margin-top: 8px; }
