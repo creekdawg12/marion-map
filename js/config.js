@@ -1,6 +1,6 @@
 // Map sources, layers and app constants
 export const APP_NAME = 'Marion Map';
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.0.4';
 
 export const COUNTY = {
   name: 'Marion County, MS',

@@ -1,5 +1,5 @@
 // Marion Map service worker: app shell offline, map tiles cached as you browse
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const SHELL = `mm-shell-${VERSION}`;
 const DATA = 'mm-data';
 const DL = 'mm-tiles-dl';

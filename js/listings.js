@@ -69,6 +69,22 @@ export function parseRedfin(text) {
       lat: +lat.toFixed(6), lon: +lon.toFixed(6),
     });
   }
+  return dedupe(out);
+}
+
+// The same home is often listed by two MLS boards and Redfin shows both: keep the fuller row
+function dedupe(rows) {
+  const norm = (a) => a.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const houseNo = (a) => parseInt(a, 10) || 0;
+  const filled = (x) => ['beds', 'baths', 'sqft', 'acres', 'year', 'mls', 'url'].filter((k) => x[k] != null && x[k] !== '').length;
+  const same = (a, b) => a.price && a.price === b.price && (norm(a.address) === norm(b.address)
+    || (houseNo(a.address) > 0 && houseNo(a.address) === houseNo(b.address) && Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.01));
+  const out = [];
+  for (const x of rows) {
+    const j = out.findIndex((y) => same(x, y));
+    if (j < 0) out.push(x);
+    else if (filled(x) > filled(out[j])) out[j] = x;
+  }
   return out;
 }
 
